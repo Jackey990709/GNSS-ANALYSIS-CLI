@@ -312,6 +312,9 @@ class Report:
         self.copy_assets_to_folder(LocalPath.ASSETS_PATH)
         env = _load_package()
 
+        # 再处理精度数据（基于 check_list 从文件读取，不依赖 df_result）
+        self._get_precision_data()
+
         # 先处理依赖 df_result / long_test_data 的报表生成
         self._gen_excel()
 
@@ -334,8 +337,6 @@ class Report:
         del self.df_result
         del self.long_test_data
 
-        # 再处理精度数据（基于 check_list 从文件读取，不依赖 df_result）
-        self._get_precision_data()
         chart_tempate = env.get_template("chart.html")
         chart_double_y_tempate = env.get_template("chart-double-y.html")
 
