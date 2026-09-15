@@ -1135,7 +1135,9 @@ class Report:
 
                 df.loc[df["label"] == 0, ["pdop", "hdop", "vdop"]] = np.nan
                 df_dop = df[["pdop", "hdop", "vdop", "date_time"]]
-                df_dop = _filter_1hz_at_phase(df_dop, value_cols=["pdop", "hdop", "vdop"])
+                df_dop = _filter_1hz_at_phase(
+                    df_dop, value_cols=["pdop", "hdop", "vdop"]
+                )
 
                 dop_dict[file] = [
                     _format_index(df_dop),
@@ -1664,6 +1666,7 @@ class Report:
         env = _load_package()
         chart_template = env.get_template("chart.html")
 
+        print(self.df_result)
         self._gen_excel()
 
         self._gen_task(

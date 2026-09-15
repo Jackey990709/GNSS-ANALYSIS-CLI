@@ -2,7 +2,16 @@ import logging
 import sys
 import traceback
 from PySide6.QtGui import QFont, QIcon, QTextCursor
-from PySide6.QtCore import QDateTime, QObject, QThread, QTimer, Signal, Slot
+from PySide6.QtCore import (
+    QDate,
+    QDateTime,
+    QObject,
+    QThread,
+    QTime,
+    QTimer,
+    Signal,
+    Slot,
+)
 from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
@@ -33,7 +42,6 @@ class LicenseCheckWorker(QObject):
     finished = Signal(object)  # None=成功，否则为错误文案
 
     def run(self) -> None:
-        print("LicenseCheckWorker: run() called in thread:", QThread.currentThread())
         try:
             license_path = Path(sys.argv[0]).resolve().parent / "license.lic"
             LicenseValidator(license_path).validate()
@@ -60,6 +68,12 @@ class MainView(Ui_MainView, QMainWindow):
 
         self.on_box_mode_currentIndexChanged(0)
         self.on_combo_type_currentIndexChanged(0)
+
+        # CN0 时间范围默认取当天 00:00:00 ~ 23:59:59
+        today = QDate.currentDate()
+        self.dt_utc_date.setDate(today)
+        self.dt_start_time.setDateTime(QDateTime(today, QTime(0, 0, 0)))
+        self.dt_end_time.setDateTime(QDateTime(today, QTime(23, 59, 59)))
 
         # license 校验通过前禁用"开始"，避免用户在结果出来前触发同步校验造成卡顿。
         self.btn_start.setEnabled(False)
@@ -137,9 +151,20 @@ class MainView(Ui_MainView, QMainWindow):
 
     @Slot(int)
     def on_combo_type_currentIndexChanged(self, index: int):
-        self.frame_position.setEnabled(index == 0)
-        self.frame_pps.setEnabled(index == 1)
-        self.endswith = [".log"] if index == 0 else [".log", ".txt", ".ubx"]
+        self.endswith = [".log"]
+        if index == 0:
+            self.frame_position.setEnabled(True)
+            self.frame_pps.setEnabled(False)
+            self.frame_cn0.setEnabled(False)
+        elif index == 1:
+            self.frame_position.setEnabled(False)
+            self.frame_pps.setEnabled(True)
+            self.frame_cn0.setEnabled(False)
+            self.endswith = [".log", ".txt", ".ubx"]
+        elif index == 2:
+            self.frame_position.setEnabled(False)
+            self.frame_pps.setEnabled(False)
+            self.frame_cn0.setEnabled(True)
         self.refresh_ui()
 
     @Slot()
@@ -153,6 +178,26 @@ class MainView(Ui_MainView, QMainWindow):
 
         if json_path:
             self.edit_json.setText(json_path)
+
+    @Slot()
+    def on_dt_utc_date_dateChanged(self):
+        if self.radio_custom_time.isChecked() and self.check_rmc_loss.isChecked():
+            self._change_time()
+
+    @Slot(bool)
+    def on_radio_custom_time_toggled(self, checked: bool):
+        if checked and self.check_rmc_loss.isChecked():
+            self._change_time()
+
+    @Slot(bool)
+    def on_check_rmc_loss_toggled(self, checked: bool):
+        if checked and self.radio_custom_time.isChecked():
+            self._change_time()
+
+    def _change_time(self):
+        date = self.dt_utc_date.date()
+        self.dt_start_time.setDateTime(QDateTime(date, self.dt_start_time.time()))
+        self.dt_end_time.setDateTime(QDateTime(date, self.dt_end_time.time()))
 
     def init_coordinates(self):
         self.box_antenna.clear()

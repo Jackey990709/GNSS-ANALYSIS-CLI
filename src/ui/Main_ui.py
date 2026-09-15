@@ -16,12 +16,12 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
     QIcon, QImage, QKeySequence, QLinearGradient,
     QPainter, QPalette, QPixmap, QRadialGradient,
     QTransform)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
-    QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QMainWindow, QMenu,
-    QMenuBar, QPushButton, QRadioButton, QSizePolicy,
-    QSpacerItem, QSpinBox, QTextBrowser, QVBoxLayout,
-    QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDateEdit,
+    QDateTimeEdit, QDoubleSpinBox, QFrame, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QMainWindow, QMenu, QMenuBar, QPushButton,
+    QRadioButton, QSizePolicy, QSpacerItem, QSpinBox,
+    QTextBrowser, QVBoxLayout, QWidget)
 import res_rc
 
 class Ui_MainView(object):
@@ -189,8 +189,10 @@ class Ui_MainView(object):
 "")
         self.frame_3.setFrameShape(QFrame.Shape.Box)
         self.frame_3.setFrameShadow(QFrame.Shadow.Raised)
-        self.verticalLayout_8 = QVBoxLayout(self.frame_3)
-        self.verticalLayout_8.setObjectName(u"verticalLayout_8")
+        self.verticalLayout_9 = QVBoxLayout(self.frame_3)
+        self.verticalLayout_9.setSpacing(1)
+        self.verticalLayout_9.setObjectName(u"verticalLayout_9")
+        self.verticalLayout_9.setContentsMargins(1, 1, 1, 1)
         self.frame_7 = QFrame(self.frame_3)
         self.frame_7.setObjectName(u"frame_7")
         self.frame_7.setFrameShape(QFrame.Shape.NoFrame)
@@ -208,6 +210,7 @@ class Ui_MainView(object):
         self.horizontalLayout_8.addWidget(self.label_9)
 
         self.combo_type = QComboBox(self.frame_7)
+        self.combo_type.addItem("")
         self.combo_type.addItem("")
         self.combo_type.addItem("")
         self.combo_type.setObjectName(u"combo_type")
@@ -240,7 +243,7 @@ class Ui_MainView(object):
         self.horizontalLayout_13.addLayout(self.horizontalLayout_17)
 
 
-        self.verticalLayout_8.addWidget(self.frame_7)
+        self.verticalLayout_9.addWidget(self.frame_7)
 
         self.frame_position = QFrame(self.frame_3)
         self.frame_position.setObjectName(u"frame_position")
@@ -533,11 +536,11 @@ class Ui_MainView(object):
         self.verticalLayout_6.addWidget(self.frame_json)
 
 
-        self.verticalLayout_8.addWidget(self.frame_position)
+        self.verticalLayout_9.addWidget(self.frame_position)
 
         self.horizontalSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.verticalLayout_8.addItem(self.horizontalSpacer)
+        self.verticalLayout_9.addItem(self.horizontalSpacer)
 
         self.frame_pps = QFrame(self.frame_3)
         self.frame_pps.setObjectName(u"frame_pps")
@@ -546,7 +549,7 @@ class Ui_MainView(object):
         self.verticalLayout_5 = QVBoxLayout(self.frame_pps)
         self.verticalLayout_5.setSpacing(1)
         self.verticalLayout_5.setObjectName(u"verticalLayout_5")
-        self.verticalLayout_5.setContentsMargins(1, 1, 1, 1)
+        self.verticalLayout_5.setContentsMargins(0, 0, 0, 0)
         self.horizontalLayout_11 = QHBoxLayout()
         self.horizontalLayout_11.setObjectName(u"horizontalLayout_11")
         self.label_11 = QLabel(self.frame_pps)
@@ -569,14 +572,120 @@ class Ui_MainView(object):
         self.verticalLayout_5.addLayout(self.horizontalLayout_11)
 
 
-        self.verticalLayout_8.addWidget(self.frame_pps)
+        self.verticalLayout_9.addWidget(self.frame_pps)
+
+        self.horizontalSpacer_2 = QSpacerItem(475, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.verticalLayout_9.addItem(self.horizontalSpacer_2)
+
+        self.frame_cn0 = QFrame(self.frame_3)
+        self.frame_cn0.setObjectName(u"frame_cn0")
+        self.frame_cn0.setFrameShape(QFrame.Shape.StyledPanel)
+        self.frame_cn0.setFrameShadow(QFrame.Shadow.Raised)
+        self.verticalLayout_8 = QVBoxLayout(self.frame_cn0)
+        self.verticalLayout_8.setObjectName(u"verticalLayout_8")
+        self.horizontalLayout_20 = QHBoxLayout()
+        self.horizontalLayout_20.setObjectName(u"horizontalLayout_20")
+        self.label_10 = QLabel(self.frame_cn0)
+        self.label_10.setObjectName(u"label_10")
+
+        self.horizontalLayout_20.addWidget(self.label_10)
+
+        self.horizontalLayout_21 = QHBoxLayout()
+        self.horizontalLayout_21.setObjectName(u"horizontalLayout_21")
+        self.check_rmc_loss = QCheckBox(self.frame_cn0)
+        self.check_rmc_loss.setObjectName(u"check_rmc_loss")
+
+        self.horizontalLayout_21.addWidget(self.check_rmc_loss)
+
+        self.dt_utc_date = QDateEdit(self.frame_cn0)
+        self.dt_utc_date.setObjectName(u"dt_utc_date")
+        self.dt_utc_date.setDateTime(QDateTime(QDate(2000, 1, 1), QTime(0, 0, 0)))
+        self.dt_utc_date.setCalendarPopup(True)
+
+        self.horizontalLayout_21.addWidget(self.dt_utc_date)
+
+
+        self.horizontalLayout_20.addLayout(self.horizontalLayout_21)
+
+
+        self.verticalLayout_8.addLayout(self.horizontalLayout_20)
+
+        self.horizontalLayout_22 = QHBoxLayout()
+        self.horizontalLayout_22.setObjectName(u"horizontalLayout_22")
+        self.radio_all_time = QRadioButton(self.frame_cn0)
+        self.radio_all_time.setObjectName(u"radio_all_time")
+        self.radio_all_time.setChecked(True)
+
+        self.horizontalLayout_22.addWidget(self.radio_all_time)
+
+        self.horizontalLayout_19 = QHBoxLayout()
+        self.horizontalLayout_19.setSpacing(0)
+        self.horizontalLayout_19.setObjectName(u"horizontalLayout_19")
+        self.radio_recent_time = QRadioButton(self.frame_cn0)
+        self.radio_recent_time.setObjectName(u"radio_recent_time")
+
+        self.horizontalLayout_19.addWidget(self.radio_recent_time)
+
+        self.sb_recent_time = QSpinBox(self.frame_cn0)
+        self.sb_recent_time.setObjectName(u"sb_recent_time")
+        self.sb_recent_time.setMaximumSize(QSize(16777215, 16777215))
+        self.sb_recent_time.setMaximum(999)
+        self.sb_recent_time.setValue(10)
+
+        self.horizontalLayout_19.addWidget(self.sb_recent_time)
+
+
+        self.horizontalLayout_22.addLayout(self.horizontalLayout_19)
+
+
+        self.verticalLayout_8.addLayout(self.horizontalLayout_22)
+
+        self.horizontalLayout_18 = QHBoxLayout()
+        self.horizontalLayout_18.setObjectName(u"horizontalLayout_18")
+        self.radio_custom_time = QRadioButton(self.frame_cn0)
+        self.radio_custom_time.setObjectName(u"radio_custom_time")
+
+        self.horizontalLayout_18.addWidget(self.radio_custom_time)
+
+        self.dt_start_time = QDateTimeEdit(self.frame_cn0)
+        self.dt_start_time.setObjectName(u"dt_start_time")
+        sizePolicy6.setHeightForWidth(self.dt_start_time.sizePolicy().hasHeightForWidth())
+        self.dt_start_time.setSizePolicy(sizePolicy6)
+        self.dt_start_time.setMaximumSize(QSize(150, 16777215))
+        self.dt_start_time.setCalendarPopup(True)
+
+        self.horizontalLayout_18.addWidget(self.dt_start_time)
+
+        self.label_12 = QLabel(self.frame_cn0)
+        self.label_12.setObjectName(u"label_12")
+        self.label_12.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.horizontalLayout_18.addWidget(self.label_12)
+
+        self.dt_end_time = QDateTimeEdit(self.frame_cn0)
+        self.dt_end_time.setObjectName(u"dt_end_time")
+        sizePolicy6.setHeightForWidth(self.dt_end_time.sizePolicy().hasHeightForWidth())
+        self.dt_end_time.setSizePolicy(sizePolicy6)
+        self.dt_end_time.setMaximumSize(QSize(150, 16777215))
+        self.dt_end_time.setCurrentSection(QDateTimeEdit.Section.YearSection)
+        self.dt_end_time.setCalendarPopup(True)
+        self.dt_end_time.setTimeSpec(Qt.TimeSpec.LocalTime)
+
+        self.horizontalLayout_18.addWidget(self.dt_end_time)
+
+
+        self.verticalLayout_8.addLayout(self.horizontalLayout_18)
+
+
+        self.verticalLayout_9.addWidget(self.frame_cn0)
 
         self.label_2 = QLabel(self.frame_3)
         self.label_2.setObjectName(u"label_2")
         sizePolicy.setHeightForWidth(self.label_2.sizePolicy().hasHeightForWidth())
         self.label_2.setSizePolicy(sizePolicy)
 
-        self.verticalLayout_8.addWidget(self.label_2)
+        self.verticalLayout_9.addWidget(self.label_2)
 
         self.btn_start = QPushButton(self.frame_3)
         self.btn_start.setObjectName(u"btn_start")
@@ -584,7 +693,7 @@ class Ui_MainView(object):
         self.btn_start.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_start.setStyleSheet(u"")
 
-        self.verticalLayout_8.addWidget(self.btn_start, 0, Qt.AlignmentFlag.AlignRight)
+        self.verticalLayout_9.addWidget(self.btn_start, 0, Qt.AlignmentFlag.AlignRight)
 
 
         self.horizontalLayout_6.addWidget(self.frame_3)
@@ -620,6 +729,7 @@ class Ui_MainView(object):
         self.label_9.setText(QCoreApplication.translate("MainView", u"\u7c7b\u578b\u9009\u62e9\uff1a", None))
         self.combo_type.setItemText(0, QCoreApplication.translate("MainView", u"\u7cbe\u5ea6\u5904\u7406", None))
         self.combo_type.setItemText(1, QCoreApplication.translate("MainView", u"PPS\u5904\u7406", None))
+        self.combo_type.setItemText(2, QCoreApplication.translate("MainView", u"CN0\u7edf\u8ba1", None))
 
         self.label_7.setText(QCoreApplication.translate("MainView", u"\u5904\u7406\u6a21\u5f0f\uff1a", None))
         self.box_mode.setItemText(0, QCoreApplication.translate("MainView", u"static", None))
@@ -644,6 +754,14 @@ class Ui_MainView(object):
         self.label_11.setText(QCoreApplication.translate("MainView", u"PPS\u6a21\u5f0f\uff1a", None))
         self.radio_raise.setText(QCoreApplication.translate("MainView", u"\u4e0a\u5347\u6cbf", None))
         self.radio_down.setText(QCoreApplication.translate("MainView", u"\u4e0b\u964d\u6cbf", None))
+        self.label_10.setText(QCoreApplication.translate("MainView", u"\u7edf\u8ba1\u53c2\u6570\uff1a", None))
+        self.check_rmc_loss.setText(QCoreApplication.translate("MainView", u"RMC\u7f3a\u5931", None))
+        self.radio_all_time.setText(QCoreApplication.translate("MainView", u"All", None))
+        self.radio_recent_time.setText(QCoreApplication.translate("MainView", u"\u8fd1N\u5206\u949f", None))
+        self.radio_custom_time.setText(QCoreApplication.translate("MainView", u"\u81ea\u5b9a\u4e49\u65f6\u95f4\u6bb5", None))
+        self.dt_start_time.setDisplayFormat(QCoreApplication.translate("MainView", u"yyyy/M/d HH:mm:ss", None))
+        self.label_12.setText(QCoreApplication.translate("MainView", u"~", None))
+        self.dt_end_time.setDisplayFormat(QCoreApplication.translate("MainView", u"yyyy/M/d HH:mm:ss", None))
         self.label_2.setText("")
         self.btn_start.setText(QCoreApplication.translate("MainView", u"\u5f00\u59cb", None))
         self.menuFile.setTitle(QCoreApplication.translate("MainView", u"\u914d\u7f6e", None))

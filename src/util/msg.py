@@ -20,6 +20,7 @@ class Message:
     MSG_REPORT_JSON_INVALID: str = "REPORT-UTC.json格式错误！"
     MSG_REPORT_JSON_NOT_FOUND: str = "REPORT-UTC.json未找到！"
     MSG_REPORT_JSON_EMPTY: str = "REPORT-UTC.json未指定！"
+    MSG_CN0_TIME_INVALID: str = "CN0时间范围无效！"
 
 
 class DialogMessage:

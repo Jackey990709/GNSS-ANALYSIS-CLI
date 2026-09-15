@@ -1,11 +1,14 @@
 from datetime import datetime, timedelta
+from typing import Optional, cast
 import json
 import sys
 from PySide6.QtCore import QObject, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from pathlib import Path
 
+
 from src import HANDLE_ITEM, HandleItem, Point
+from src.handler.cn0 import CN0UIProcessor
 from src.handler.position import PositionUIProcessor
 from src.handler.pps import PPSUIProcessor
 from src.ui.antenna import AntennaUI
@@ -21,6 +24,7 @@ class MainController(QObject):
         self.view: MainView = MainView()
         self.position: PositionUIProcessor = PositionUIProcessor()
         self.pps: PPSUIProcessor = PPSUIProcessor()
+        self.cn0 = CN0UIProcessor()
 
         self.antenna_ui = AntennaUI(self.view.box_antenna)
         self.antenna_ui.setWindowFlags(Qt.WindowType.FramelessWindowHint)
@@ -51,6 +55,8 @@ class MainController(QObject):
 
         self.antenna_ui.btn_ok.clicked.connect(self.antenna_ui.add_antenna)
 
+        self.cn0.log_signal.connect(self.view.log_signal_call)
+        self.cn0.end_signal.connect(self.view.end_signal_call)
         self.pps.log_signal.connect(self.view.log_signal_call)
         self.pps.end_signal.connect(self.view.end_signal_call)
         self.position.log_signal.connect(self.view.log_signal_call)
@@ -62,6 +68,34 @@ class MainController(QObject):
         self.pps.processor.edge_type = 1 if self.view.radio_raise.isChecked() else 0
         self.pps.start()
 
+    def start_cn0_program(self, check_list):
+        self.cn0.processor.time_window = 0
+        start_time: Optional[datetime] = None
+        end_time: Optional[datetime] = None
+
+        if self.view.radio_recent_time.isChecked():
+            self.cn0.processor.time_window = self.view.sb_recent_time.value()
+        elif self.view.radio_custom_time.isChecked():
+            start_time = cast(datetime, self.view.dt_start_time.dateTime().toPython())
+            end_time = cast(datetime, self.view.dt_end_time.dateTime().toPython())
+            if start_time >= end_time:
+                self.view.show_warning(Message.MSG_CN0_TIME_INVALID)
+                self.view.end_signal_call()
+                return
+
+        if self.view.check_rmc_loss.isChecked():
+            self.cn0.processor.utc_date = self.view.dt_utc_date.date().toString(
+                "ddMMyy"
+            )
+        else:
+            self.cn0.processor.utc_date = None
+
+        self.cn0.processor.filepath = self.view.filepath
+        self.cn0.processor.check_list = check_list
+        self.cn0.processor.dt_start = start_time
+        self.cn0.processor.dt_end = end_time
+        self.cn0.start()
+
     def start_program(self):
         check_list = self.view.get_file_list()
         if not check_list:
@@ -72,6 +106,10 @@ class MainController(QObject):
         if self.view.combo_type.currentIndex() == 1:
             self.view.set_element_enable(False)
             self.start_pps_program(check_list)
+            return
+        elif self.view.combo_type.currentIndex() == 2:
+            self.view.set_element_enable(False)
+            self.start_cn0_program(check_list)
             return
 
         if is_moving:
