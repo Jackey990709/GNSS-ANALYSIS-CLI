@@ -108,6 +108,9 @@ I18N = {
 }
 
 
+# 跨天判定容差：时刻回退超过该秒数视为跨午夜（探测与解析共用）
+CROSS_DAY_TOLERANCE_SEC: int = 80000
+
 # 语句提取正则：模块级预编译，逐行解析时直接复用
 # 不锚定行首：日志行前可能带二进制碎片，需用 search 在行内定位语句
 _SENTENCE_RE = re.compile(r"(\$[A-Z]{2}(?:RMC|GGA|GSV),[^*]*\*[0-9A-Fa-f]{2})")
@@ -168,11 +171,11 @@ class NMEAParser:
             if len(parts) >= 2 and parts[1]:
                 ts = self._parse_time(parts[1], self.utc_date)
                 if ts:
-                    # 跨天处理：时刻回退超过 12 小时视为跨午夜，日期 +1 天
+                    # 跨天处理：时刻回退超过容差视为跨午夜，日期 +1 天
                     sec = ts.hour * 3600 + ts.minute * 60 + ts.second
                     if (
                         self.gga_prev_sec is not None
-                        and sec < self.gga_prev_sec - 12 * 3600
+                        and sec < self.gga_prev_sec - CROSS_DAY_TOLERANCE_SEC
                     ):
                         self.gga_day_offset += 1
                     self.gga_prev_sec = sec
@@ -392,7 +395,10 @@ def probe_log_time(log_path: Path, utc_date: Optional[str] = None) -> dict:
             if not is_rmc:
                 # GGA 无真实日期：按上一条时刻判断跨午夜
                 sec = ts.hour * 3600 + ts.minute * 60 + ts.second
-                if gga_prev_sec is not None and sec < gga_prev_sec - 12 * 3600:
+                if (
+                    gga_prev_sec is not None
+                    and sec < gga_prev_sec - CROSS_DAY_TOLERANCE_SEC
+                ):
                     gga_offset += 1
                 gga_prev_sec = sec
                 ts += timedelta(days=gga_offset)
