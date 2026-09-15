@@ -21,6 +21,10 @@ class Message:
     MSG_REPORT_JSON_NOT_FOUND: str = "REPORT-UTC.json未找到！"
     MSG_REPORT_JSON_EMPTY: str = "REPORT-UTC.json未指定！"
     MSG_CN0_TIME_INVALID: str = "CN0时间范围无效！"
+    MSG_CN0_PROBE_EMPTY: str = "未探测到有效时间信息，请检查日志内容或UTC日期！"
+    MSG_CN0_PROBE_NO_INTERSECT: str = "所选日志时间无交集，无法填充时间范围！"
+    MSG_CN0_PROBE_DATE_MIXED: str = "所选日志日期不一致，已按交集填充，请核对！"
+    MSG_CN0_PROBE_NO_DATE: str = "未探测到RMC日期，仅填充时刻，日期请手动指定！"
 
 
 class DialogMessage:

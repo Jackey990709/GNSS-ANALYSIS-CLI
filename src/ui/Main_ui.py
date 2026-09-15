@@ -605,6 +605,13 @@ class Ui_MainView(object):
 
         self.horizontalLayout_21.addWidget(self.dt_utc_date)
 
+        self.btn_cn0_probe = QPushButton(self.frame_cn0)
+        self.btn_cn0_probe.setObjectName(u"btn_cn0_probe")
+        sizePolicy6.setHeightForWidth(self.btn_cn0_probe.sizePolicy().hasHeightForWidth())
+        self.btn_cn0_probe.setSizePolicy(sizePolicy6)
+
+        self.horizontalLayout_21.addWidget(self.btn_cn0_probe, 0, Qt.AlignmentFlag.AlignRight)
+
 
         self.horizontalLayout_20.addLayout(self.horizontalLayout_21)
 
@@ -756,6 +763,7 @@ class Ui_MainView(object):
         self.radio_down.setText(QCoreApplication.translate("MainView", u"\u4e0b\u964d\u6cbf", None))
         self.label_10.setText(QCoreApplication.translate("MainView", u"\u7edf\u8ba1\u53c2\u6570\uff1a", None))
         self.check_rmc_loss.setText(QCoreApplication.translate("MainView", u"RMC\u7f3a\u5931", None))
+        self.btn_cn0_probe.setText(QCoreApplication.translate("MainView", u"\u65f6\u95f4\u63a2\u6d4b", None))
         self.radio_all_time.setText(QCoreApplication.translate("MainView", u"All", None))
         self.radio_recent_time.setText(QCoreApplication.translate("MainView", u"\u8fd1N\u5206\u949f", None))
         self.radio_custom_time.setText(QCoreApplication.translate("MainView", u"\u81ea\u5b9a\u4e49\u65f6\u95f4\u6bb5", None))

@@ -21,6 +21,7 @@ class CN0Attr:
         self.dt_end: Optional[datetime] = None
         self.time_window: int = 0
         self.utc_date: Optional[str] = None
+        self.probe_results: list[dict] = []
 
     def create(self):
         if not self.filepath:
@@ -62,6 +63,25 @@ class CN0Processor(CN0Attr):
         out_path.write_text(html, encoding="utf-8")
         self.print_msg(f"报告生成完成")
 
+    def probe_times(self) -> list[dict]:
+        """时间探测：只扫描勾选日志的 RMC/GGA 时间，不解析 GSV"""
+        self.check_list: list[str] = [
+            check_file.text() if isinstance(check_file, QCheckBox) else check_file
+            for check_file in self.check_list
+        ]
+
+        self.probe_results = []
+        for file in self.check_list:
+            result = GET_CN0.probe_log_time(Path(self.filepath, file), self.utc_date)
+            self.probe_results.append(result)
+            if result["first"] and result["last"]:
+                time_info = GET_CN0.format_time_info(result["first"], result["last"])
+            else:
+                time_info = "无有效时间"
+            self.print_msg(f"时间探测 {file}: {time_info}")
+
+        return self.probe_results
+
     def print_msg(self, msg: str):
         if self.callback == print:
             msg = f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')} {msg}"
@@ -71,25 +91,34 @@ class CN0Processor(CN0Attr):
 class CN0UIProcessor(QThread):
     log_signal = Signal(str)
     end_signal = Signal()
+    probe_signal = Signal(object)
 
     def __init__(self):
         QThread.__init__(self)
         self.processor = CN0Processor()
+        self.mode: str = "report"
 
     def run(self):
         self.processor.create()
         self.processor.callback = self.log_signal.emit
 
-        self.processor.process_data()
+        if self.mode == "probe":
+            self.probe_signal.emit(self.processor.probe_times())
+        else:
+            self.processor.process_data()
         self.end_signal.emit()
 
 
 class CN0WebProcessor:
     def __init__(self):
         self.processor = CN0Processor()
+        self.mode: str = "report"
 
     def run(self):
         self.processor.create()
         self.processor.callback = print
 
-        self.processor.process_data()
+        if self.mode == "probe":
+            self.processor.probe_times()
+        else:
+            self.processor.process_data()

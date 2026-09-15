@@ -4,7 +4,7 @@ from functools import reduce
 from operator import xor
 from pathlib import Path
 import re
-from typing import Optional
+from typing import Any, Optional
 
 __version__ = "1.0.0"  # CN0 版本号
 
@@ -109,7 +109,11 @@ I18N = {
 
 
 # 语句提取正则：模块级预编译，逐行解析时直接复用
-_SENTENCE_RE = re.compile(r"^(\$[A-Z]{2}(?:RMC|GGA|GSV),[^*]*\*[0-9A-Fa-f]{2})")
+# 不锚定行首：日志行前可能带二进制碎片，需用 search 在行内定位语句
+_SENTENCE_RE = re.compile(r"(\$[A-Z]{2}(?:RMC|GGA|GSV),[^*]*\*[0-9A-Fa-f]{2})")
+
+# 时间探测正则：只关心 RMC / GGA
+_PROBE_SENTENCE_RE = re.compile(r"(\$[A-Z]{2}(?:RMC|GGA),[^*]*\*[0-9A-Fa-f]{2})")
 
 
 def _validate_checksum(sentence: str) -> bool:
@@ -134,7 +138,8 @@ class NMEAParser:
 
     def parse_log_line(self, line: str):
         # 用正则提取整条 RMC / GGA / GSV 语句（含 $ 与校验和），赋值回 line
-        sentence_match = _SENTENCE_RE.match(line)
+        # 用 search 而非 match：日志行前可能存在二进制碎片
+        sentence_match = _SENTENCE_RE.search(line)
         if not sentence_match:
             return
         line = sentence_match.group(1)
@@ -290,11 +295,144 @@ class NMEAParser:
         return result, el_az_result
 
 
+def _probe_parse_time(time_str: str, date_str: Optional[str]) -> Optional[datetime]:
+    """探测用时间解析：time_str=hhmmss(.sss)，date_str=ddMMyy
+
+    date_str 为空时日期取占位值 2000-01-01（仅时刻有效）。
+    """
+    if len(time_str) < 6 or not time_str[:6].isdigit():
+        return None
+
+    h, m, s = int(time_str[0:2]), int(time_str[2:4]), int(time_str[4:6])
+    y, mon, d = 2000, 1, 1
+    if date_str and len(date_str) == 6:
+        try:
+            d, mon, y = (
+                int(date_str[0:2]),
+                int(date_str[2:4]),
+                2000 + int(date_str[4:6]),
+            )
+        except ValueError:
+            return None
+
+    try:
+        return datetime(y, mon, d, h, m, s)
+    except ValueError:
+        return None
+
+
+def probe_log_time(log_path: Path, utc_date: Optional[str] = None) -> dict:
+    """探测单个 log 的时间范围（快速预览：只扫 RMC/GGA，不解析 GSV）
+
+    RMC / GGA 两套机制独立累计，优先返回 RMC 的结果；
+    仅当整个日志没有有效 RMC 时间时，才退回使用 GGA。
+
+    - utc_date：ddMMyy 格式，仅作为 GGA 的日期基准；
+      无 RMC 且未提供时，日期取占位值 2000-01-01，此时仅时刻有效。
+    - 无日期基准时按跨午夜回绕累计（比上一条早 12 小时以上视为次日）。
+
+    返回 {"name", "first", "last", "has_date"}：
+    - name：日志文件名；
+    - first/last：最早/最晚时间戳，无有效数据时为 None；
+    - has_date：时间是否来自 RMC（False 时 first/last 的日期为占位值）。
+    """
+    # RMC / GGA 两套独立累计：[first, last]
+    rmc: list[Any] = [None, None]
+    gga: list[Any] = [None, None]
+    rmc_date: Optional[str] = None
+    gga_offset = 0
+    gga_prev_sec: Optional[int] = None
+
+    with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            line = line.strip()
+            if not line or ("RMC," not in line and "GGA," not in line):
+                continue
+
+            sentence_match = _PROBE_SENTENCE_RE.search(line)
+            if not sentence_match:
+                continue
+            sentence = sentence_match.group(1)
+            if not _validate_checksum(sentence):
+                continue
+
+            parts = sentence.split(",")
+            is_rmc = parts[0].endswith("RMC")
+            if is_rmc:
+                if len(parts) < 10 or not parts[1] or not parts[9]:
+                    continue
+                rmc_date = parts[9]
+                clock = parts[1]
+                acc, date_str = rmc, rmc_date
+            else:
+                if len(parts) < 2 or not parts[1]:
+                    continue
+                clock = parts[1]
+                acc, date_str = gga, utc_date
+
+            ts = _probe_parse_time(clock, date_str)
+            if ts is None:
+                continue
+
+            if not is_rmc:
+                # GGA 无真实日期：按上一条时刻判断跨午夜
+                sec = ts.hour * 3600 + ts.minute * 60 + ts.second
+                if gga_prev_sec is not None and sec < gga_prev_sec - 12 * 3600:
+                    gga_offset += 1
+                gga_prev_sec = sec
+                ts += timedelta(days=gga_offset)
+
+            acc[0] = ts if acc[0] is None else min(acc[0], ts)
+            acc[1] = ts if acc[1] is None else max(acc[1], ts)
+
+    # 两套机制优先返回 RMC；无有效 RMC 时才退回 GGA
+    if rmc[0] is not None:
+        first, last, has_date = rmc[0], rmc[1], True
+    elif gga[0] is not None:
+        first, last, has_date = gga[0], gga[1], False
+    else:
+        first, last, has_date = None, None, False
+
+    return {
+        "name": log_path.name,
+        "first": first,
+        "last": last,
+        "has_date": has_date,
+    }
+
+
+def merge_probe_results(results: list[dict]) -> dict:
+    """多 log 探测结果取交集，返回统一的时间范围信息"""
+    valid = [r for r in results if r.get("first") and r.get("last")]
+    if not valid:
+        return {
+            "first": None,
+            "last": None,
+            "has_date": False,
+            "count": 0,
+            "intersect": False,
+            "date_mixed": False,
+        }
+
+    first = max(r["first"] for r in valid)
+    last = min(r["last"] for r in valid)
+    dates = {r["first"].date() for r in valid if r["has_date"]}
+
+    return {
+        "first": first,
+        "last": last,
+        "has_date": all(r["has_date"] for r in valid),
+        "count": len(valid),
+        "intersect": first <= last,
+        "date_mixed": len(dates) > 1,
+    }
+
+
 def format_time_info(start_time: datetime, end_time: datetime) -> str:
-    date_s = end_time.strftime("%Y-%m-%d")
-    start_s = start_time.strftime("%H:%M:%S")
-    end_s = end_time.strftime("%H:%M:%S")
-    return f"📅 {date_s} | ⏱ {start_s} ~ {end_s}"
+    time_span = f"{start_time:%H:%M:%S} ~ {end_time:%H:%M:%S}"
+    if start_time.date() == end_time.date():
+        return f"📅 {end_time:%Y-%m-%d} | ⏱ {time_span}"
+    return f"📅 {start_time:%Y-%m-%d} ~ {end_time:%Y-%m-%d} | ⏱ {time_span}"
 
 
 def generate_report_section(

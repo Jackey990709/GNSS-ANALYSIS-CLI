@@ -20,7 +20,9 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QApplication,
 )
+from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 
 from src import CLIENT_VERSION, title
@@ -198,6 +200,31 @@ class MainView(Ui_MainView, QMainWindow):
         date = self.dt_utc_date.date()
         self.dt_start_time.setDateTime(QDateTime(date, self.dt_start_time.time()))
         self.dt_end_time.setDateTime(QDateTime(date, self.dt_end_time.time()))
+
+    def apply_cn0_probe_time(self, merged: dict):
+        """把时间探测的交集结果填入“自定义时间段”控件"""
+        start: Optional[datetime] = merged.get("first")
+        end: Optional[datetime] = merged.get("last")
+        if not start or not end:
+            return
+
+        if merged.get("has_date"):
+            self.dt_start_time.setDateTime(
+                QDateTime(
+                    QDate(start.year, start.month, start.day),
+                    QTime(start.hour, start.minute, start.second),
+                )
+            )
+            self.dt_end_time.setDateTime(
+                QDateTime(
+                    QDate(end.year, end.month, end.day),
+                    QTime(end.hour, end.minute, end.second),
+                )
+            )
+        else:
+            # 无 RMC 日期：仅填充时刻，日期保留控件原值
+            self.dt_start_time.setTime(QTime(start.hour, start.minute, start.second))
+            self.dt_end_time.setTime(QTime(end.hour, end.minute, end.second))
 
     def init_coordinates(self):
         self.box_antenna.clear()

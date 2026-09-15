@@ -11,6 +11,7 @@ from src import HANDLE_ITEM, HandleItem, Point
 from src.handler.cn0 import CN0UIProcessor
 from src.handler.position import PositionUIProcessor
 from src.handler.pps import PPSUIProcessor
+from src.libs import GET_CN0
 from src.ui.antenna import AntennaUI
 from src.util import utils
 from src.util.msg import Message
@@ -52,11 +53,13 @@ class MainController(QObject):
         self.view.btn_start.clicked.connect(self.start_program)
         self.view.btn_add.clicked.connect(self.show_antenna_ui)
         self.view.btn_check_json.clicked.connect(self.check_json_file)
+        self.view.btn_cn0_probe.clicked.connect(self.start_cn0_probe)
 
         self.antenna_ui.btn_ok.clicked.connect(self.antenna_ui.add_antenna)
 
         self.cn0.log_signal.connect(self.view.log_signal_call)
         self.cn0.end_signal.connect(self.view.end_signal_call)
+        self.cn0.probe_signal.connect(self.on_cn0_probe_done)
         self.pps.log_signal.connect(self.view.log_signal_call)
         self.pps.end_signal.connect(self.view.end_signal_call)
         self.position.log_signal.connect(self.view.log_signal_call)
@@ -69,6 +72,7 @@ class MainController(QObject):
         self.pps.start()
 
     def start_cn0_program(self, check_list):
+        self.cn0.mode = "report"
         self.cn0.processor.time_window = 0
         start_time: Optional[datetime] = None
         end_time: Optional[datetime] = None
@@ -95,6 +99,43 @@ class MainController(QObject):
         self.cn0.processor.dt_start = start_time
         self.cn0.processor.dt_end = end_time
         self.cn0.start()
+
+    def start_cn0_probe(self):
+        check_list = self.view.get_file_list()
+        if not check_list:
+            return
+
+        self.view.set_element_enable(False)
+        self.cn0.processor.filepath = self.view.filepath
+        self.cn0.processor.check_list = check_list
+        self.cn0.processor.utc_date = self.view.dt_utc_date.date().toString("ddMMyy")
+
+        self.cn0.mode = "probe"
+        self.cn0.start()
+
+    def on_cn0_probe_done(self, results: list):
+        merged = GET_CN0.merge_probe_results(results)
+
+        if not merged["count"]:
+            self.view.show_warning(Message.MSG_CN0_PROBE_EMPTY)
+            return
+        if not merged["intersect"]:
+            self.view.show_warning(Message.MSG_CN0_PROBE_NO_INTERSECT)
+            return
+
+        self.view.apply_cn0_probe_time(merged)
+
+        first: datetime = merged["first"]
+        last: datetime = merged["last"]
+        if merged["date_mixed"]:
+            self.view.show_warning(Message.MSG_CN0_PROBE_DATE_MIXED)
+        elif not merged["has_date"]:
+            self.view.show_warning(Message.MSG_CN0_PROBE_NO_DATE)
+        else:
+            self.view.log_signal_call(
+                f"时间探测完成：{first:%Y-%m-%d %H:%M:%S} ~ "
+                f"{last:%Y-%m-%d %H:%M:%S}（已填充自定义时间段）"
+            )
 
     def start_program(self):
         check_list = self.view.get_file_list()
