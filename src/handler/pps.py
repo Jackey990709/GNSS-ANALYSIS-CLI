@@ -24,7 +24,6 @@ from src.util.param import (
 )
 from src.util.utils import calc_rms
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -49,6 +48,7 @@ class PPSAttr:
 
 class PPSProcessor(PPSAttr):
     def __init__(self):
+        super().__init__()
         self.callback: Any = None
 
     def process_data(self):
@@ -205,6 +205,7 @@ class PPSProcessor(PPSAttr):
                 check_list=self.check_list,
             )
             report.gen_pps_report()
+            Report.finalize_workbooks()
 
     def _gen_result_dict(self, result_dict, file, df):
         df_delta = df["pps_delta"]
