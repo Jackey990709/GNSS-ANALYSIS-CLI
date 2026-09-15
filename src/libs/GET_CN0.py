@@ -135,6 +135,9 @@ class NMEAParser:
         self.sat_el_az_map = defaultdict(lambda: defaultdict(list))
         self.current_date: Optional[datetime] = None
         self.utc_date: Optional[str] = utc_date
+        # GGA 跨天累计：以 utc_date 为基准日期时，跨午夜需把日期 +1 天
+        self.gga_day_offset: int = 0
+        self.gga_prev_sec: Optional[int] = None
 
     def parse_log_line(self, line: str):
         # 用正则提取整条 RMC / GGA / GSV 语句（含 $ 与校验和），赋值回 line
@@ -165,7 +168,15 @@ class NMEAParser:
             if len(parts) >= 2 and parts[1]:
                 ts = self._parse_time(parts[1], self.utc_date)
                 if ts:
-                    self.current_date = ts
+                    # 跨天处理：时刻回退超过 12 小时视为跨午夜，日期 +1 天
+                    sec = ts.hour * 3600 + ts.minute * 60 + ts.second
+                    if (
+                        self.gga_prev_sec is not None
+                        and sec < self.gga_prev_sec - 12 * 3600
+                    ):
+                        self.gga_day_offset += 1
+                    self.gga_prev_sec = sec
+                    self.current_date = ts + timedelta(days=self.gga_day_offset)
             return
 
         if not sentence_type.endswith("GSV") or len(sentence_type) < 6:
@@ -244,6 +255,10 @@ class NMEAParser:
                 return None
 
     def load_log(self, file_path: Path):
+        # 重置 GGA 跨天状态，避免同一个 parser 复用多份日志时串状态
+        self.gga_day_offset = 0
+        self.gga_prev_sec = None
+
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.strip()
