@@ -3,6 +3,7 @@ from typing import Optional
 from PySide6.QtWidgets import QDialog, QMessageBox, QComboBox
 
 from src.libs.parser import write_yml
+from src.ui import theme
 from src.ui.antenna_ui import Ui_Antenna
 from src.util.msg import Message
 from src.util.param import parameters
@@ -14,6 +15,8 @@ class AntennaUI(QDialog, Ui_Antenna):
         self.setupUi(self)
         self.combox: Optional[QComboBox] = combox
         self.args = args
+
+        theme.register(self)
 
     def show(self) -> None:
         super(AntennaUI, self).show()

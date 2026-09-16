@@ -1,6 +1,7 @@
 import sys
 from PySide6.QtWidgets import QApplication
 from src.controller import MainController
+from src.ui import theme
 
 
 def main():
@@ -10,6 +11,8 @@ def main():
         font = app.font()
         font.setFamily("Microsoft YaHei")
         app.setFont(font)
+
+        theme.install(app)
 
         ui = MainController()
         ui.show()

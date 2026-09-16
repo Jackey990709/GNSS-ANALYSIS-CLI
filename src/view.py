@@ -33,6 +33,7 @@ from src.util.msg import DialogMessage, Message
 from src.util.param import parameters
 from src.ui.Main_ui import Ui_MainView
 from src.util.utils import check_log_file
+from src.ui import theme
 
 logger = logging.getLogger(__name__)
 LICENSE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000
@@ -83,6 +84,8 @@ class MainView(Ui_MainView, QMainWindow):
         self._license_check_timer.setInterval(LICENSE_CHECK_INTERVAL_MS)
         self._license_check_timer.timeout.connect(self._start_background_license_check)
         self._start_background_license_check()
+
+        theme.register(self)
 
     def _start_background_license_check(self) -> None:
         """后台校验 license，避免启动时阻塞 GUI 主线程。"""
