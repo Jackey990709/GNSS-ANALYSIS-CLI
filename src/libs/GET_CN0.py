@@ -9,8 +9,7 @@ from typing import Any, Optional
 __version__ = "1.0.0"  # CN0 版本号
 
 # ====================== 绘图配置 ======================
-OUTPUT_HTML_CN = "./GNSS_CN0_CN.html"
-OUTPUT_HTML_EN = "./GNSS_CN0_EN.html"
+OUTPUT_HTML = "./GNSS_CN0.html"  # 双语报告（右上角按钮切换中英文）
 TIME_WINDOW_MIN = 0
 TINY_BAR_MARK_PCT = 2.0
 CHART_HEIGHT_PX = 256
@@ -688,8 +687,8 @@ def generate_report_section(
 </section>"""
 
 
-def generate_html(reports: list[dict], locale_key: str) -> str:
-    """生成包含多个日志分区的自包含 HTML 页面"""
+def _render_lang_body(reports: list[dict], locale_key: str) -> str:
+    """生成指定语言的正文（页面标题 + 各日志分区）"""
     locale = I18N[locale_key]
     sections_html = (
         "".join(
@@ -704,6 +703,28 @@ def generate_html(reports: list[dict], locale_key: str) -> str:
         )
         if reports
         else f'<div class="no-data">{locale["no_log_data"]}</div>'
+    )
+    return f'<div class="page-title">{locale["page_title"]}</div>\n{sections_html}'
+
+
+def generate_html(reports: list[dict], locale_key: str = "cn") -> str:
+    """生成中英文双语单文件 HTML（右上角按钮切换，默认中文）"""
+    locale = I18N[locale_key]
+    alt_key = "en" if locale_key == "cn" else "cn"
+    alt_locale = I18N[alt_key]
+    body_html = (
+        f'<div id="lang-{locale_key}" class="lang-block"'
+        f' data-lang="{locale["html_lang"]}" data-title="{locale["html_title"]}">'
+        f"{_render_lang_body(reports, locale_key)}</div>\n"
+        f'<div id="lang-{alt_key}" class="lang-block" hidden'
+        f' data-lang="{alt_locale["html_lang"]}"'
+        f' data-title="{alt_locale["html_title"]}">'
+        f"{_render_lang_body(reports, alt_key)}</div>"
+    )
+    toggle_label = "EN" if locale_key == "cn" else "CN"
+    toggle_html = (
+        '<div class="lang-switch">'
+        f'<button id="lang-toggle" type="button">{toggle_label}</button></div>'
     )
 
     return f"""<!DOCTYPE html>
@@ -975,11 +996,39 @@ body {{
     font-size: 0.8em;
     margin: 8px 0;
 }}
+
+/* ===== 右上角语言切换按钮 ===== */
+.lang-switch {{
+    position: fixed;
+    top: 10px;
+    right: 20px;
+    z-index: 100;
+}}
+#lang-toggle {{
+    width: 40px;
+    height: 32px;
+    padding: 0;
+    font-size: 0.85em;
+    line-height: 32px;
+    text-align: center;
+    color: #ffffff;
+    background: #0f3460;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.2s;
+}}
+#lang-toggle:hover {{
+    background: #e94560;
+}}
+.lang-block[hidden] {{
+    display: none;
+}}
 </style>
 </head>
 <body>
-<div class="page-title">{locale["page_title"]}</div>
-{sections_html}
+{toggle_html}
+{body_html}
 
 <script>
 (function() {{
@@ -1016,6 +1065,50 @@ body {{
   }}
   window.addEventListener('load', fitRows);
   window.addEventListener('resize', fitRows);
+}})();
+
+(function() {{
+  var STORAGE_KEY = 'gnss-lang';      // 与项目其它报告页共用语言记忆
+  var DEFAULT_LANG = '{locale_key}';  // 默认语言
+  var blocks = document.querySelectorAll('.lang-block');
+  var toggle = document.getElementById('lang-toggle');
+  if (!blocks.length) return;
+
+  function currentLang() {{
+    try {{
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === 'cn' || saved === 'en') return saved;
+    }} catch (e) {{}}
+    return DEFAULT_LANG;
+  }}
+
+  function applyLang(lang) {{
+    for (var i = 0; i < blocks.length; i++) {{
+      var block = blocks[i];
+      var isActive = block.id === 'lang-' + lang;
+      block.hidden = !isActive;
+      if (isActive) {{
+        var pageLang = block.getAttribute('data-lang');
+        var pageTitle = block.getAttribute('data-title');
+        if (pageLang) document.documentElement.lang = pageLang;
+        if (pageTitle) document.title = pageTitle;
+      }}
+    }}
+    if (toggle) toggle.textContent = (lang === 'cn') ? 'EN' : 'CN';
+    // 切换语言后内容宽度变化，重新计算缩放
+    window.dispatchEvent(new Event('resize'));
+  }}
+
+  if (toggle) {{
+    var onToggleClick = function() {{
+      var next = (currentLang() === 'cn') ? 'en' : 'cn';
+      applyLang(next);
+      localStorage.setItem(STORAGE_KEY, next);
+    }};
+    toggle.addEventListener('click', onToggleClick);
+  }}
+
+  applyLang(currentLang());
 }})();
 </script>
 
@@ -1099,15 +1192,10 @@ def main():
         print(en_locale["no_logs_notice"])
         print(cn_locale["no_logs_notice"])
 
-    html_cn = generate_html(reports, "cn")
-    with open(OUTPUT_HTML_CN, "w", encoding="utf-8") as f:
-        f.write(html_cn)
-    print(f"{cn_locale['html_generated']}: {OUTPUT_HTML_CN}")
-
-    html_en = generate_html(reports, "en")
-    with open(OUTPUT_HTML_EN, "w", encoding="utf-8") as f:
-        f.write(html_en)
-    print(f"{en_locale['html_generated']}: {OUTPUT_HTML_EN}")
+    html = generate_html(reports, "cn")
+    with open(OUTPUT_HTML, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"{cn_locale['html_generated']}: {OUTPUT_HTML}")
 
 
 if __name__ == "__main__":
