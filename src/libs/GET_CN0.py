@@ -35,12 +35,20 @@ TALKER_TO_CONSTELLATION = {
 }
 
 CONSTELLATION_SIGNAL_MAP = {
-    "G": {"1": "L1 C/A", "6": "L2C", "8": "L5-Q"},
-    "R": {"1": "G1 C/A", "3": "G2 C/A"},
-    "E": {"1": "E5a", "2": "E5b", "5": "E6", "7": "E1"},
-    "C": {"1": "B1I", "3": "B1C", "5": "B2a", "6": "B2b", "8": "B3I", "B": "B2I"},
-    "J": {"1": "L1 C/A", "6": "L2C", "8": "L5-Q"},
-    "I": {"1": "L5"},
+    "G": {"0": "L1 C/A", "1": "L1 C/A", "6": "L2C", "8": "L5-Q"},
+    "R": {"0": "G1 C/A", "1": "G1 C/A", "3": "G2 C/A"},
+    "E": {"0": "E1", "1": "E5a", "2": "E5b", "5": "E6", "7": "E1"},
+    "C": {
+        "0": "B1I",
+        "1": "B1I",
+        "3": "B1C",
+        "5": "B2a",
+        "6": "B2b",
+        "8": "B3I",
+        "B": "B2I",
+    },
+    "J": {"0": "L1 C/A", "1": "L1 C/A", "6": "L2C", "8": "L5-Q"},
+    "I": {"0": "L5", "1": "L5"},
 }
 
 CONSTELLATION_SIGNAL_ORDER = {
@@ -153,7 +161,7 @@ class NMEAParser:
         if not _validate_checksum(line):
             return
 
-        parts = line.split(",")
+        parts = re.split(r",|\*", line)
         if not parts:
             return
 
@@ -192,13 +200,16 @@ class NMEAParser:
 
         ts = self.current_date
 
+        if len(parts) < 8:
+            return
+
         # 提取 signal_id（按系统映射到真实信号名）
-        signal_id = "1"
-        last_field = parts[-1] if parts else ""
-        if last_field and "*" in last_field:
-            before = last_field.split("*")[0].strip().upper()
-            if before:
-                signal_id = before
+        if len(parts[4:]) % 4 == 2:
+            signal_id = parts[-2]
+        elif len(parts[4:]) % 4 == 1:
+            signal_id = "0"
+        else:
+            return
 
         signal_map = CONSTELLATION_SIGNAL_MAP.get(
             constellation, CONSTELLATION_SIGNAL_MAP.get("G", {})
