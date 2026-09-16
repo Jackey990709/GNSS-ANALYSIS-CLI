@@ -14,7 +14,6 @@ TIME_WINDOW_MIN = 0
 TINY_BAR_MARK_PCT = 2.0
 CHART_HEIGHT_PX = 256
 USE_FIXED_Y_AXIS_0_45 = False
-RANGE_SCALE_FLOOR_PADDING = 4.0
 COLUMN_WIDTH_PX = 24
 META_LABEL_WIDTH_PX = 72
 FREQ_ROW_HEIGHT_PX = 14
@@ -542,18 +541,14 @@ def generate_report_section(
             for vals in system_cn0.values()
         ]
         max_cn0 = max(prn_max_vals, default=50)
-        non_zero_max_vals = [v for v in prn_max_vals if v > 0]
-        min_non_zero_cn0 = min(non_zero_max_vals, default=0)
 
         if USE_FIXED_Y_AXIS_0_45:
             scale_min = 0.0
             scale_max = 45.0
-        elif non_zero_max_vals:
-            scale_min = max(0.0, min_non_zero_cn0 - RANGE_SCALE_FLOOR_PADDING)
-            scale_max = max_cn0
         else:
-            scale_min = 0
-            scale_max = max_cn0
+            # 柱高以子图所有柱中的最大值为基准：0 基线，最高柱恒为满高
+            scale_min = 0.0
+            scale_max = max_cn0 if max_cn0 > 0 else 50.0
         scale_span = scale_max - scale_min
 
         bar_rows = []
@@ -636,8 +631,11 @@ def generate_report_section(
         y_ticks = []
         for i in range(5):
             pct = (i + 1) * 20
+            tick_val = scale_max * pct / 100
             y_ticks.append(
-                f'<div class="y-tick" style="bottom:{pct}%"><span class="y-line"></span></div>'
+                f'<div class="y-tick" style="bottom:{pct}%">'
+                f'<span class="y-tick-label">{tick_val:.0f}</span>'
+                f'<span class="y-line"></span></div>'
             )
 
         y_axis_html = "".join(y_ticks)
@@ -833,7 +831,7 @@ body {{
 }}
 .chart-wrapper {{
     border: none;                       /* 去掉子图边框 */
-    padding: 6px 8px 6px 6px;          /* 去掉底部大留白，让内容贴近横拉栏 */
+    padding: 6px 8px 6px 22px;         /* 左侧留出Y轴刻度数字空间；底部收紧贴近横拉栏 */
     position: relative;                 /* 为内部绝对定位提供锚点 */
     display: inline-block;
     box-sizing: content-box;
@@ -853,7 +851,7 @@ body {{
 
 .freq-axis {{
     position: absolute;
-    left: -68px;                        /* 放在首柱左侧 */
+    left: -92px;                        /* 放在首柱左侧（刻度数字之外） */
     bottom: {FREQ_STACK_BOTTOM_PX}px;
     width: 62px;
     display: flex;
@@ -884,6 +882,17 @@ body {{
     left: 0;                            /* 从柱体左边缘开始 */
     right: 0;                           /* 延伸到右边缘 */
     border-top: 1px dashed #e0e0e0;    /* 虚线样式 */
+}}
+/* Y轴刻度数值（贴在绘图区左缘外侧） */
+.y-tick-label {{
+    position: absolute;
+    right: 100%;                        /* 移到绘图区左外侧 */
+    margin-right: 3px;
+    bottom: -0.3em;                     /* 使数字中心与虚线对齐 */
+    font-size: 0.5em;
+    color: #888;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }}
 
 /* ===== X轴标签 ===== */
@@ -938,7 +947,7 @@ body {{
 /* ===== Y轴标题（竖排文字） ===== */
 .y-axis-label {{
     position: absolute;
-    left: -12px;                        /* 放在Y轴左侧（轴外） */
+    left: -24px;                        /* 放在Y轴左侧（刻度数字之外） */
     top: 50%;                           /* 垂直居中 */
     transform: translate(-50%, -50%) rotate(-90deg);
     font-size: 0.65em;                  /* Y轴标题字号 */
