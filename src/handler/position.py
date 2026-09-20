@@ -717,7 +717,7 @@ class PositionProcessor(PositionAttr):
                 if self.stop_event and self.stop_event.is_set():
                     break
 
-                if line.startswith(b"[LOGGA,"):
+                if line.startswith((b"[LOGGA,", b"alg GGA:", b"alg RMC:")):
                     continue
 
                 line_upper = line.upper()
@@ -933,6 +933,9 @@ class PositionProcessor(PositionAttr):
             for line in f:
                 if len(result_list) > 3600:
                     break
+
+                if line.startswith((b"[LOGGA,", b"alg GGA:", b"alg RMC:")):
+                    continue
 
                 if not is_gnrmc and NMEAHeaderByte.GNRMC_BYTE in line:
                     is_gnrmc = True

@@ -40,7 +40,7 @@ class _NMEABase:
         if "*" not in self.line:
             return False
 
-        content, check_sum = self.line.strip("$#\r\n").split("*", 1)
+        content, check_sum = self.line[1:].strip("\r\n").split("*", 1)
         ck_sum = 0
         for sub in content:
             ck_sum ^= ord(sub)
