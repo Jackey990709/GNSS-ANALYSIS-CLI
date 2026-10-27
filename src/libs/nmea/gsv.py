@@ -36,13 +36,13 @@ class GSVParser(NMEAParser):
         logger.debug(f"decode line: {self.line.strip()}")
 
         if not self.check_sum():
-            return "", "", []
+            return "", "", [], set()
 
         temp_line = self.line.replace("*", ",")  # 将星号替换为逗号
         line_split = temp_line.split(",")
 
         if line_split[0] not in sys_type:
-            return "", "", []
+            return "", "", [], set()
 
         if len(line_split[4:]) % 4 == 2:  # NMEA4.1
             signal_id, gsv_data = line_split[-2], line_split[4:-2]
@@ -53,7 +53,7 @@ class GSVParser(NMEAParser):
         length = len(gsv_data)
         if length % 4 != 0 or length < 4 or length > 16:
             logger.debug(f"gsv line format error: {self.line.strip()}")
-            return "", "", []
+            return "", "", [], set()
 
         try:
             freq_label = sat_sys[line_split[0]][signal_id]
@@ -66,9 +66,10 @@ class GSVParser(NMEAParser):
                 )
             else:
                 logger.debug(f"sys label not in the memory: {self.line.strip()}")
-                return "", "", []
+                return "", "", [], set()
 
         result: dict[str, list] = {}
+        sats_prn: set[str] = set()
 
         i = 0
         if freq_label not in result:
@@ -77,6 +78,7 @@ class GSVParser(NMEAParser):
 
         while i < length:
             try:
+                prn = gsv_data[i]
                 elev_value = float(gsv_data[i + 1])
                 cn0_value = float(gsv_data[i + 3])
                 if cn0_value == 0.0 or cn0_value < threshold:
@@ -84,9 +86,10 @@ class GSVParser(NMEAParser):
                 if elev_value < elev:
                     raise ValueError  # 剔除仰角低于阈值的值
                 freq_list.append(cn0_value)
+                sats_prn.add(prn)
             except ValueError:
                 ...
             i += 4
         logger.debug(f"{line_split[0]}, {freq_label}, {result[freq_label]}")
 
-        return sys_type[line_split[0]], freq_label.lower(), result[freq_label]
+        return sys_type[line_split[0]], freq_label.lower(), result[freq_label], sats_prn

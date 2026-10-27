@@ -30,6 +30,12 @@ POSITION_DICT_KEYS = [
     # "l5_count",
     "top_cn0",
     "checksum",
+    "gps_visibled",
+    "bds_visibled",
+    "glo_visibled",
+    "gal_visibled",
+    "qzs_visibled",
+    "irn_visibled",
 ]
 
 POSITION_MOVING_DICT_KEYS = [
@@ -122,6 +128,12 @@ DROP_COLUMNS = [
     "RollUnc",
     "AzimuthUnc",
     "Quality",
+    "gps_visibled",
+    "bds_visibled",
+    "glo_visibled",
+    "gal_visibled",
+    "qzs_visibled",
+    "irn_visibled",
 ]
 
 POS320_COLUMNS = [

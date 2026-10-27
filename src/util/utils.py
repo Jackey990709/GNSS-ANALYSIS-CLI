@@ -66,6 +66,16 @@ def create_folder(folder_path):
         ...
 
 
+def calc_mean(n: pd.Series, keep=1) -> float:
+    try:
+        m: np.ndarray = n.dropna().to_numpy()
+        if m.size == 0:
+            return 0
+        return round(m.mean(), keep)
+    except ZeroDivisionError:
+        return 0
+
+
 def calc_value(total: float, n: float) -> float:
     if total == 0 or np.isnan(n):
         return np.nan

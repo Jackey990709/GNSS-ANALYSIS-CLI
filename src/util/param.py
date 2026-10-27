@@ -27,6 +27,13 @@ for cep in cep_list:
 for cep in cep_list:
     position_index_list.append(f"Visibled Satellites {cep}")
 
+position_index_list.append("GPS Visibled Satellites Avg")
+position_index_list.append("BDS Visibled Satellites Avg")
+position_index_list.append("GLO Visibled Satellites Avg")
+position_index_list.append("GAL Visibled Satellites Avg")
+position_index_list.append("QZS Visibled Satellites Avg")
+position_index_list.append("IRN Visibled Satellites Avg")
+
 position_index_list.append("")
 position_index_list.append("All CN0 Avg")
 for cep in cep_list:

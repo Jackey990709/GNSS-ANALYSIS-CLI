@@ -55,6 +55,13 @@ logger = logging.getLogger(__name__)
 threshold = 100  # CN0门限
 
 
+def init_temp_satellite() -> dict[str, set]:
+    temp_satellite_dict = {}
+    for sys_label in sys_label_list:
+        temp_satellite_dict.setdefault(sys_label, set())
+    return temp_satellite_dict
+
+
 def init_temp_gsv():
     gsv_cn0_temp_dict = {}
     for sat_sys, freq in sat_freq_combinations:
@@ -705,6 +712,7 @@ class PositionProcessor(PositionAttr):
 
         # 初始化临时字典
         gsv_cn0_temp_dict: dict = init_temp_gsv()
+        temp_satellite_dict: dict = init_temp_satellite()
         gsa_temp_dict: defaultdict[str, float] = defaultdict(float)
 
         main_utc_time = ""
@@ -747,7 +755,11 @@ class PositionProcessor(PositionAttr):
                         if main_flag:
                             if gsv_flag:
                                 gsv_cn0_temp_dict = self._handle_gsv(
-                                    gsv_cn0_temp_dict, main_utc_time
+                                    gsv_cn0_temp_dict,
+                                    main_utc_time,
+                                )
+                                temp_satellite_dict = self._set_sats_value(
+                                    temp_satellite_dict
                                 )
 
                             if gsa_flag:
@@ -858,7 +870,9 @@ class PositionProcessor(PositionAttr):
                         epoch_missing.discard(NMEAHeaderByte.GLL_BYTE.decode())
                     # 处理GSV数据
                     elif NMEAHeaderByte.GSV_BYTE in line and gsv_flag:
-                        self._handle_gsv_dict(gsv_cn0_temp_dict, line)
+                        self._handle_gsv_dict(
+                            gsv_cn0_temp_dict, temp_satellite_dict, line
+                        )
                     elif NMEAHeaderByte.PCAS50_BYTE in line:
                         err_code, decode_line = utils.decode_line(line)
                         parser = PCAS50Parser(decode_line, error_code=err_code)
@@ -1008,10 +1022,14 @@ class PositionProcessor(PositionAttr):
 
         gsa_temp_dict.clear()
 
-    def _handle_gsv_dict(self, gsv_cn0_temp_dict, line):
+    def _handle_gsv_dict(self, gsv_cn0_temp_dict, temp_satellite_dict, line):
         err_code, decode_line = utils.decode_line(line)
         gsv = GSVParser(decode_line, error_code=err_code)
-        sys_label, freq_label, cn0_list = gsv.decode_gsv(self.elev, self.threshold)
+        sys_label, freq_label, cn0_list, sats_prn = gsv.decode_gsv(
+            self.elev, self.threshold
+        )
+        if sys_label in sys_label_list:
+            temp_satellite_dict[sys_label] |= sats_prn
         if sys_label in sys_label_list and cn0_list:
             gsv_cn0_temp_dict[sys_label][freq_label] += cn0_list
 
@@ -1074,6 +1092,14 @@ class PositionProcessor(PositionAttr):
             pos.start()
 
         return df, fix_total, fix_valid, fix_expect, freq, log_info
+
+    def _set_sats_value(self, temp_satellite_dict):
+        for sys, sats_list in temp_satellite_dict.items():
+            if not sats_list:
+                continue
+            self.position_dict[f"{sys}_visibled"][-1] = len(sats_list)
+
+        return init_temp_satellite()
 
     def _set_cn0_value(self, gsv_cn0_temp_dict):
         # 预计算所有CN0数组
@@ -1272,6 +1298,13 @@ class PositionProcessor(PositionAttr):
             stats_describe["df_satellites"]["mean"].round(1),
             *self._extract_cep(stats_describe["df_satellites"]),
             *self._extract_cep(stats_describe["df_visibled_satellites"]),
+            # Visibled Satellites Avg for each system
+            f"{utils.calc_mean(df['gps_visibled'])}",
+            f"{utils.calc_mean(df['bds_visibled'])}",
+            f"{utils.calc_mean(df['glo_visibled'])}",
+            f"{utils.calc_mean(df['gal_visibled'])}",
+            f"{utils.calc_mean(df['qzs_visibled'])}",
+            f"{utils.calc_mean(df['irn_visibled'])}",
             "",
             stats_describe["df_avg_cn0"]["mean"].round(1),
             *self._extract_cep(stats_describe["df_avg_cn0"], decimal=1),
