@@ -42,6 +42,7 @@ from src.libs.nmea.gsv import GSVParser
 from src.libs.nmea.rmc import RMCParser
 from src.libs.nmea.base import _NMEABase
 from src.libs.report import Report
+from src.libs.startup_report import StartupReport
 from src.util import utils
 from src.util.logger import logger
 from src.util.const import File
@@ -182,10 +183,17 @@ class PositionAttr:
         self.long_test_data: dict[str, Union[list, str]] = {}
         self.remark = ""  # long test 报告备注信息
 
+        # 低功耗模版处理
+        self.is_lowpower: bool = False
+
     def create(self):
         self.df_datas.clear()
 
         if not self.filepath:
+            return
+
+        if self.is_lowpower:
+            self.result_path = self.filepath
             return
 
         if (self.action >> 1) & 1 and self.is_moving:
@@ -234,19 +242,130 @@ class PositionProcessor(PositionAttr):
             self.position_dict[f"{sat_sys}_{freq}_max"] = []
             self.position_dict[f"{sat_sys}_{freq}_min"] = []
 
-    def process_static_data(
+    def handle_ttff_csv(self, file) -> tuple[pd.DataFrame, str]:
+        df = pd.read_csv(os.path.join(self.filepath, file))
+        if df.empty:
+            return df, ""
+
+        df["exit_ts"] = pd.to_datetime(df.iloc[:, 2], unit="s").astype("datetime64[us]")
+        df["end_ts"] = pd.to_datetime(df.iloc[:, 5], unit="s").astype("datetime64[us]")
+
+        return df, df["log_file"].iloc[0]
+
+    def _gen_startup_result(
         self,
-        std_mode=False,
-        is_ttff=False,
+        startup_result_dict: dict[str, list],
+        startup_df: pd.DataFrame,
+        df: pd.DataFrame,
+        file: str,
     ):
+        if startup_df.empty:
+            return
+
+        EMPTY_VALUE = "-"
+
+        # 列顺序与 LowPower_Test Report.xlsx 的 K~P 列一一对应
+        used_columns = (
+            "gps_used",  # GP
+            "glo_used",  # GL
+            "gal_used",  # GA
+            "bds_used",  # GB
+            "qzs_used",  # GQ
+            "irn_used",  # GI
+        )
+        # 列顺序与 LowPower_Test Report.xlsx 的 Q~AH 列一一对应
+        cn0_columns = (
+            "gps_l1",  # GP_1
+            "gps_l5",  # GP_8
+            "gps_l2",  # GP_6
+            "glo_g1",  # GL_1
+            "glo_g2",  # GL_3
+            "gal_e1",  # GA_7
+            "gal_e5a",  # GA_1
+            "gal_e5b",  # GA_2
+            "gal_e6",  # GA_5
+            "bds_b1i",  # GB_1
+            "bds_b1c",  # GB_3
+            "bds_b2i",  # GB_B
+            "bds_b2a",  # GB_5
+            "bds_b2b",  # GB_6
+            "bds_b3i",  # GB_8
+            "qzs_q1",  # GQ_1
+            "qzs_q5",  # GQ_8
+            "irn_i5",  # GI_1
+        )
+
+        def _mean(series: pd.Series, ndigits: int = 1):
+            value = series.mean()
+            return EMPTY_VALUE if pd.isna(value) else round(float(value), ndigits)
+
+        rows: list[list] = startup_result_dict.setdefault(file, [])
+
+        for turn, exit_ts, end_ts, exit_ttff in zip(
+            startup_df["turn"],
+            startup_df["exit_ts"],
+            startup_df["end_ts"],
+            startup_df["exit_ttff"],
+        ):
+            # 按每次低功耗退出的时间窗口切分当前 log 的定位数据
+            window = df[(df.index >= exit_ts) & (df.index <= end_ts)]
+            window_distance = window["distance"].dropna()
+
+            first_position = window[window["label"] != "0"]["distance"].dropna()
+            first_position_err = (
+                round(float(first_position.iloc[0]), 4)
+                if not first_position.empty
+                else EMPTY_VALUE
+            )
+
+            if window_distance.empty:
+                cep_values: list = [EMPTY_VALUE] * 5
+            else:
+                desc = window_distance.describe(percentiles=[0.50, 0.68, 0.95, 0.99])
+                cep_values = [
+                    round(float(desc[key]), 4) for key in ("50%", "68%", "95%", "99%")
+                ] + [round(float(desc["max"]), 4)]
+
+            satellites = [
+                _mean(window[column]) if column in window.columns else EMPTY_VALUE
+                for column in used_columns
+            ]
+
+            cn0_values: list = []
+            for column in cn0_columns:
+                value = (
+                    _mean(window[column]) if column in window.columns else EMPTY_VALUE
+                )
+                # CN0 为 0 表示该频点无数据
+                cn0_values.append(EMPTY_VALUE if value == 0 else value)
+
+            rows.append(
+                [
+                    int(turn) if pd.notna(turn) else EMPTY_VALUE,
+                    round(float(exit_ttff), 1) if pd.notna(exit_ttff) else EMPTY_VALUE,
+                    first_position_err,
+                    *cep_values,
+                    *satellites,
+                    *cn0_values,
+                ]
+            )
+
+    def process_static_data(self, std_mode=False, is_ttff=False):
         result_dict: dict[str, list] = {}
         log_info = nav_log = ""
+        startup_df = pd.DataFrame()
+        startup_result_dict: dict[str, list] = {}
 
         self.check_list: list[str] = self._normalize_check_list()
 
         for file in self.check_list:
             if self.stop_event and self.stop_event.is_set():
                 return
+
+            if self.is_lowpower:
+                startup_df, file = self.handle_ttff_csv(file)
+                if not file:
+                    continue
 
             self.print_msg(f"开始处理文件: {file}")
 
@@ -271,49 +390,53 @@ class PositionProcessor(PositionAttr):
                 self.df_datas[file]["calc"] = df
                 self.df_datas[file]["freq"] = freq
 
-            if self.result_path:
+            if self.is_expert_mode(write_file=True):
                 write_to_file(
                     df[EXPORT_COLUMNS + ["mis_seconds"]],
                     self.data_path,
                     f"{file[:-4]}{File.CALC_FILE_EXT}",
                 )
 
-            self._gen_result(
-                result_dict,
-                file[:-4],
-                df,
-                freq,
-                df_expect,
-                df_valid,
-                checksum_fail=_NMEABase.total_failed,
-                nmea_missing=_NMEABase.total_missing,
-            )
+            if self.is_lowpower:
+                self._gen_startup_result(startup_result_dict, startup_df, df, file[:-4])
+            else:
+                self._gen_result(
+                    result_dict,
+                    file[:-4],
+                    df,
+                    freq,
+                    df_expect,
+                    df_valid,
+                    checksum_fail=_NMEABase.total_failed,
+                    nmea_missing=_NMEABase.total_missing,
+                )
 
-            nav_log, log_info = nav_log_info(
-                nav_log, log_info, temp_log, file, self.callback
-            )
+                nav_log, log_info = nav_log_info(
+                    nav_log, log_info, temp_log, file, self.callback
+                )
 
-            # self.js_report.gen_scene_result(df, self.customer_path, freq, file[:-4])
-
-            self.print_msg(f"文件处理完成: {file}")
+                self.print_msg(f"文件处理完成: {file}")
 
         self.print_msg(f"生成报告中...")
         # self.gen_customer_report()
 
-        desc = "(内符合坐标)" if std_mode else ""
-        self._gen_report(
-            self.result_path,
-            self.data_path,
-            result_dict,
-            f"{self.point}({desc})",
-            nav_log,
-            log_info,
-            is_ttff=is_ttff,
-        )
+        if self.is_lowpower:
+            StartupReport(startup_result_dict, self.result_path).gen_report()
+        else:
+            desc = "(内符合坐标)" if std_mode else ""
+            self._gen_report(
+                self.result_path,
+                self.data_path,
+                result_dict,
+                f"{self.point}({desc})",
+                nav_log,
+                log_info,
+                is_ttff=is_ttff,
+            )
 
-        self.gen_split_report()
+            self.gen_split_report()
 
-        Report.finalize_workbooks()
+            Report.finalize_workbooks()
 
         self.print_msg(f"报告生成完成")
 
@@ -1033,6 +1156,9 @@ class PositionProcessor(PositionAttr):
         if sys_label in sys_label_list and cn0_list:
             gsv_cn0_temp_dict[sys_label][freq_label] += cn0_list
 
+    def is_expert_mode(self, write_file: bool) -> bool:
+        return write_file and bool(self.result_path) and not self.is_lowpower
+
     def _handle_dataframe(self, file, error_dict, log_info="", write_file: bool = True):
         if error_dict:
             log_info = f"ERROR统计: <br>{error_dict}<br><br>" + log_info
@@ -1064,7 +1190,7 @@ class PositionProcessor(PositionAttr):
         # 计算平均CN0
         df["avg_cn0"] = (df["total_cn0"] / df["total_svs"]).round(2)
 
-        if write_file and self.result_path:
+        if self.is_expert_mode(write_file):
             write_to_file(
                 df,
                 self.data_path,
@@ -1078,7 +1204,7 @@ class PositionProcessor(PositionAttr):
             df,
             log_info=log_info,
             label="rmc",
-            log_path=os.path.join(self.filepath, "report"),
+            log_path=self.result_path,
             file=file,
         )
 
@@ -1087,7 +1213,7 @@ class PositionProcessor(PositionAttr):
         )
 
         # gen pos and position file
-        if write_file and self.result_path:
+        if self.is_expert_mode(write_file):
             pos = PosProcessor(self.data_path, file, df)
             pos.start()
 

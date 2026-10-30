@@ -71,6 +71,7 @@ class LocalPath:
     C_INDEX_FILE = Path(TEMPLATE_PATH, "cIndex.html")
     STATIC_TEMPLATE = Path(TEMPLATE_PATH, "Static_Report.xlsx")
     DYNAMIC_TEMPLATE = Path(TEMPLATE_PATH, "Dynamic_Report.xlsx")
+    LOW_POWER_TEMPLATE = Path(TEMPLATE_PATH, "LowPower_Test Report.xlsx")
     # REPORT_JSON = Path(os.getcwd(), "REPORT-UTC.json")
 
 
