@@ -72,6 +72,9 @@ class LocalPath:
     STATIC_TEMPLATE = Path(TEMPLATE_PATH, "Static_Report.xlsx")
     DYNAMIC_TEMPLATE = Path(TEMPLATE_PATH, "Dynamic_Report.xlsx")
     LOW_POWER_TEMPLATE = Path(TEMPLATE_PATH, "LowPower_Test Report.xlsx")
+    FLASH_PRESS_TEMPLATE = Path(
+        TEMPLATE_PATH, "Flash_Command stress_Test Report_yyyymmdd-hhmmss.xlsx"
+    )
     # REPORT_JSON = Path(os.getcwd(), "REPORT-UTC.json")
 
 
