@@ -45,7 +45,7 @@ class FlashPressAttr:
             return
 
         # Flash 压力报告直接写在数据目录（与 Low Power 模版处理一致）
-        self.result_path = os.path.join(self.filepath, "..")
+        self.result_path = self.filepath
 
 
 class FlashPressProcessor(FlashPressAttr):
