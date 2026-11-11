@@ -1646,7 +1646,7 @@ class PositionProcessor(PositionAttr):
             # RTK Fixed Rate (0~6) 取百分比
             rates = [
                 _lt_fmt(
-                    utils.calc_value(df_valid, stats_to_calculate[f"df_{i}"].shape[0])
+                    utils.calc_value(df_expect, stats_to_calculate[f"df_{i}"].shape[0])
                 )
                 for i in range(7)
             ]
