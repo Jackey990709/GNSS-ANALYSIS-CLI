@@ -180,10 +180,11 @@ class FlashAgnssReport:
                 ):
                     rules = cf_list._cf_rules[merged]
                     break
-        if not rules:
+        if not rules or end_row <= start_row:
             return
         cell_ref = re.compile(rf"(?<![A-Za-z]){letter}\d+")
-        for rule in rules:
+        # add() 会向同一个列表追加，必须遍历副本
+        for rule in list(rules):
             new_rule = copy(rule)
             # 公式按范围左上角相对引用，区块位置变动后必须改写
             new_rule.formula = [
@@ -315,7 +316,7 @@ class FlashAgnssReport:
         # I 列 Criterion(s) 保留模板值
         ws.cell(row=row, column=10, value=entry.get("timeout_rate", ""))
         ws.cell(row=row, column=11, value=entry.get("output_rate", ""))
-        ws.cell(row=row, column=12, value=entry.get("result", ""))
+        # L 列 Result 由测试工程师手填
         ws.cell(row=row, column=13, value=entry.get("fail_comments", ""))
 
     @staticmethod
