@@ -75,6 +75,9 @@ class LocalPath:
     FLASH_PRESS_TEMPLATE = Path(
         TEMPLATE_PATH, "Flash_Command stress_Test Report_yyyymmdd-hhmmss.xlsx"
     )
+    FLASH_AGNSS_TEMPLATE = Path(
+        TEMPLATE_PATH, "Flash_AGNSS Input_Test Report_yyyymmdd-hhmmss.xlsx"
+    )
     # REPORT_JSON = Path(os.getcwd(), "REPORT-UTC.json")
 
 
