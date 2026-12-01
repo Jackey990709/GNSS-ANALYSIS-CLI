@@ -78,6 +78,9 @@ class LocalPath:
     FLASH_AGNSS_TEMPLATE = Path(
         TEMPLATE_PATH, "Flash_AGNSS Input_Test Report_yyyymmdd-hhmmss.xlsx"
     )
+    BAUD_RATE_SWITCH_TEMPLATE = Path(
+        TEMPLATE_PATH, "BaudRate_Switch_Test Report_yyyymmdd-hhmmss.xlsx"
+    )
     # REPORT_JSON = Path(os.getcwd(), "REPORT-UTC.json")
 
 
